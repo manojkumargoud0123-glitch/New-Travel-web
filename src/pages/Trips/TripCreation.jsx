@@ -51,6 +51,8 @@ const MAP_TILES = [
 const DEFAULT_CENTER = [17.385, 78.4867];
 
 const NOMINATIM = "https://nominatim.openstreetmap.org";
+// Addresses in English; without it Nominatim answers in the local script (e.g. Telugu)
+const LANGUAGE = "en";
 const SEARCH_DELAY_MS = 450; // Nominatim allows about one request a second
 
 /* =========================================================================
@@ -211,7 +213,7 @@ function PlacePicker({ id, label, icon: Icon, iconTone, markerIcon: pin, place, 
     setSearching(true);
     timer.current = setTimeout(async () => {
       try {
-        const qs = new URLSearchParams({ format: "json", q: q.trim(), limit: "5" });
+        const qs = new URLSearchParams({ format: "json", q: q.trim(), limit: "5", "accept-language": LANGUAGE });
         const res = await fetch(`${NOMINATIM}/search?${qs}`);
         const list = res.ok ? await res.json() : [];
         if (seq === latest.current) setSuggestions(Array.isArray(list) ? list : []);
@@ -245,7 +247,7 @@ function PlacePicker({ id, label, icon: Icon, iconTone, markerIcon: pin, place, 
     const point = { lat, lng };
     onChange({ ...place, point });
     try {
-      const qs = new URLSearchParams({ format: "json", lat: String(lat), lon: String(lng), zoom: "18" });
+      const qs = new URLSearchParams({ format: "json", lat: String(lat), lon: String(lng), zoom: "18", "accept-language": LANGUAGE });
       const res = await fetch(`${NOMINATIM}/reverse?${qs}`);
       const data = res.ok ? await res.json() : null;
       if (seq === latest.current) onChange({ address: data?.display_name || `${fixed6(lat)}, ${fixed6(lng)}`, point });
