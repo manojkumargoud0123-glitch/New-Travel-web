@@ -36,7 +36,7 @@ jobs:
           username: ${{ secrets.SFTP_USERNAME }}
           password: ${{ secrets.SFTP_PASSWORD }}
           protocol: ftps
-          port: 21
+          port: 22
           local-dir: ./dist/
           server-dir: public_html/NewTravelWeb/
 
