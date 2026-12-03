@@ -12,7 +12,7 @@ import { createPortal } from "react-dom";
 import { useAuth } from "../../config/AuthContext";
 import SearchSelect from "../../components/SearchSelect";
 import {
-  EP, postJson, splitErrors, useVehicleTypes, useVehicles, toLocalInput, fromLocalInput,
+  EP, listOf, apiError, postJson, splitErrors, useVehicleTypes, useVehicles, toLocalInput, fromLocalInput,
 } from "./tripApi";
 
 // Fix default Leaflet marker icons for modern build pipelines
@@ -38,12 +38,16 @@ const redIcon = new L.Icon({
   shadowSize: [41, 41],
 });
 
-/* ─── MAP TILE LAYERS (same set as Trip Details) ─── */
+/* ─── MAP TILE LAYERS (same set as Trip Details) ───
+   maxZoom here is the deepest zoom each source has real tiles for; the maps
+   go on to MAX_ZOOM by enlarging those (Esri answers deeper requests with
+   "Map data not yet available" tiles). */
+const MAX_ZOOM = 21;
 const MAP_TILES = [
   { key: "street", label: "Street", emoji: "🗺️", url: "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", attribution: '© OpenStreetMap', maxZoom: 19 },
   { key: "google", label: "Google", emoji: "🌐", url: "https://{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}", subdomains: ["mt0", "mt1", "mt2", "mt3"], attribution: "© Google", maxZoom: 20 },
   { key: "google-hybrid", label: "Google Hybrid", emoji: "🛰️", url: "https://{s}.google.com/vt/lyrs=s,h&x={x}&y={y}&z={z}", subdomains: ["mt0", "mt1", "mt2", "mt3"], attribution: "© Google", maxZoom: 20 },
-  { key: "satellite", label: "Satellite", emoji: "🛰️", url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", attribution: "© Esri", maxZoom: 19 },
+  { key: "satellite", label: "Satellite", emoji: "🛰️", url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", attribution: "© Esri", maxZoom: 17 },
   { key: "terrain", label: "Terrain", emoji: "⛰️", url: "https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png", attribution: '© OpenTopoMap', maxZoom: 17 },
 ];
 
@@ -143,7 +147,8 @@ function LocationMap({ point, icon, onMapClick, resizeTrigger, popupText }) {
           <LayersControl.BaseLayer key={t.key} checked={i === 0} name={`${t.emoji} ${t.label}`}>
             <TileLayer
               url={t.url}
-              maxZoom={t.maxZoom}
+              maxZoom={MAX_ZOOM}
+              maxNativeZoom={t.maxZoom}
               {...(t.subdomains ? { subdomains: t.subdomains } : {})}
             />
           </LayersControl.BaseLayer>
@@ -380,9 +385,12 @@ const initialForm = () => ({
   drop: emptyPlace,
 });
 
-function validate(f, typeId, vehicleId) {
+const noTypeMessage = (vehicle) =>
+  `${vehicle} has no vehicle type yet. Set one in Masters → Vehicle Data first.`;
+
+function validate(f, typeId, vehicleId, vehicleHasNoType) {
   const e = {};
-  if (typeId == null) e.vehicle_type = "Choose a vehicle type.";
+  if (typeId == null) e.vehicle_type = vehicleHasNoType ? noTypeMessage(f.vehicleName) : "Choose a vehicle type.";
   if (vehicleId == null) e.vehicle = "Choose a vehicle.";
   if (!f.personName.trim()) e.person_name = "Enter the person's name.";
   if (!f.personNumber) e.person_number = "Enter a phone number.";
@@ -399,6 +407,44 @@ const omit = (o, keys) => Object.fromEntries(Object.entries(o).filter(([k]) => !
 const placeError = (errors, prefix) =>
   errors[`${prefix}_location`] || errors[`${prefix}_lat`] || errors[`${prefix}_long`];
 
+/* Which type each vehicle belongs to (unit_id → { id, name }), from each
+   type's GET /VehiclesDropdownByType/?vehicle_type_new=<id> list, so a vehicle
+   picked before its type can fill the type in. `ready` once that's known. */
+function useVehicleTypeIndex(types, typesLoading) {
+  const { apiFetch } = useAuth();
+  const [state, setState] = useState({ index: new Map(), ready: false });
+
+  useEffect(() => {
+    if (typesLoading) return undefined;
+    let alive = true;
+    setState((s) => (s.ready ? { ...s, ready: false } : s));
+    (async () => {
+      try {
+        const lists = await Promise.all(
+          types.map(async (t) => {
+            const res = await apiFetch(`${EP.vehicles}?vehicle_type_new=${encodeURIComponent(t.id)}`);
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error(apiError(res, data));
+            return listOf(data, "results");
+          }),
+        );
+        if (!alive) return;
+        const index = new Map();
+        types.forEach((t, i) => lists[i].forEach((v) => index.set(String(v.unit_id), t)));
+        setState({ index, ready: true });
+      } catch {
+        // unknown: the type stays the user's to pick, and the API checks it
+        if (alive) setState({ index: new Map(), ready: false });
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [apiFetch, types, typesLoading]);
+
+  return state;
+}
+
 /* Create Trip — POST /TripCreate/. Calls onCreated(message) once the API
    accepts the trip; onCancel closes without saving. */
 export default function TripCreation({ onCreated, onCancel }) {
@@ -411,12 +457,21 @@ export default function TripCreation({ onCreated, onCancel }) {
   const { types, loading: typesLoading, error: typesError } = useVehicleTypes();
   const typeId = useMemo(() => types.find((t) => t.name === form.typeName)?.id ?? null, [types, form.typeName]);
 
-  // Only vehicles of the chosen type: the API rejects any other
-  const { vehicles, loading: vehiclesLoading, error: vehiclesError } = useVehicles(typeId, { skip: typeId == null });
+  // Every vehicle until a type is chosen, then only that type's: the API
+  // rejects a vehicle of another type
+  const { vehicles, loading: vehiclesLoading, error: vehiclesError } = useVehicles(typeId);
   const vehicleId = useMemo(
     () => vehicles.find((v) => v.name === form.vehicleName)?.id ?? null,
     [vehicles, form.vehicleName],
   );
+  const { index: typeOfVehicle, ready: indexReady } = useVehicleTypeIndex(types, typesLoading);
+  const vehicleType = vehicleId != null ? typeOfVehicle.get(String(vehicleId)) ?? null : null;
+  const vehicleHasNoType = vehicleId != null && typeId == null && indexReady && !typesError && !vehicleType;
+
+  // A vehicle picked before its type fills the type in
+  useEffect(() => {
+    if (!form.typeName && vehicleType) setForm((f) => (f.typeName ? f : { ...f, typeName: vehicleType.name }));
+  }, [form.typeName, vehicleType]);
 
   // Change one value and drop the errors (API field names) it answers
   const update = (key, value, ...errorKeys) => {
@@ -424,14 +479,17 @@ export default function TripCreation({ onCreated, onCancel }) {
     setErrors((e) => (errorKeys.some((k) => e[k]) ? omit(e, errorKeys) : e));
   };
 
+  // A new type keeps the chosen vehicle only if it belongs to that type;
+  // clearing the type clears the vehicle too, back to the full list
   const onTypeChange = (name) => {
-    setForm((f) => (f.typeName === name ? f : { ...f, typeName: name, vehicleName: "" }));
+    const belongs = !!name && vehicleType?.name === name;
+    setForm((f) => (f.typeName === name ? f : { ...f, typeName: name, vehicleName: belongs ? f.vehicleName : "" }));
     setErrors((e) => omit(e, ["vehicle_type", "vehicle"]));
   };
 
   const submit = async (e) => {
     e.preventDefault();
-    const invalid = validate(form, typeId, vehicleId);
+    const invalid = validate(form, typeId, vehicleId, vehicleHasNoType);
     setErrors(invalid);
     setBanner("");
     if (Object.keys(invalid).length) return;
@@ -462,16 +520,15 @@ export default function TripCreation({ onCreated, onCancel }) {
     setBusy(false);
   };
 
-  const vehiclePlaceholder =
-    typeId == null
-      ? "Choose a vehicle type first"
-      : vehiclesLoading
-        ? "Loading vehicles…"
-        : vehiclesError
-          ? "Couldn't load vehicles"
-          : vehicles.length
-            ? `Choose vehicle (${vehicles.length})`
-            : "No vehicles of this type";
+  const vehiclePlaceholder = vehiclesLoading
+    ? "Loading vehicles…"
+    : vehiclesError
+      ? "Couldn't load vehicles"
+      : vehicles.length
+        ? `Choose vehicle (${vehicles.length})`
+        : typeId == null
+          ? "No vehicles"
+          : "No vehicles of this type";
 
   return (
     <form onSubmit={submit} noValidate className="flex flex-col gap-5 px-4 py-5 sm:px-6">
@@ -489,7 +546,11 @@ export default function TripCreation({ onCreated, onCancel }) {
 
       {/* vehicle, person, time */}
       <div className={`relative z-30 grid grid-cols-1 gap-x-5 gap-y-4 p-5 md:grid-cols-2 xl:grid-cols-3 ${card}`}>
-        <Field label="Vehicle Type" required error={errors.vehicle_type}>
+        <Field
+          label="Vehicle Type"
+          required
+          error={errors.vehicle_type || (vehicleHasNoType ? noTypeMessage(form.vehicleName) : undefined)}
+        >
           <SearchSelect
             options={types.map((t) => t.name)}
             value={form.typeName}
@@ -505,8 +566,8 @@ export default function TripCreation({ onCreated, onCancel }) {
           <SearchSelect
             options={vehicles.map((v) => v.name)}
             value={form.vehicleName}
-            onChange={(v) => update("vehicleName", v, "vehicle")}
-            disabled={busy || typeId == null || vehiclesLoading}
+            onChange={(v) => update("vehicleName", v, "vehicle", "vehicle_type")}
+            disabled={busy || vehiclesLoading}
             placeholder={vehiclePlaceholder}
             icon={Car}
           />

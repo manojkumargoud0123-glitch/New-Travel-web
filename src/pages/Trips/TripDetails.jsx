@@ -138,15 +138,10 @@ function StatusBadge({ status }) {
 const ymd = (d) =>
   new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 
-// Default range: this month so far
+// Default range: today
 const defaultFilters = () => {
-  const now = new Date();
-  return {
-    typeName: "",
-    vehicle: "",
-    from: ymd(new Date(now.getFullYear(), now.getMonth(), 1)),
-    to: ymd(now),
-  };
+  const today = ymd(new Date());
+  return { typeName: "", vehicle: "", from: today, to: today };
 };
 
 const toTime = (iso) => {

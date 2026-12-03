@@ -144,14 +144,19 @@ function toShape(row) {
 
 /* ------------------------------- map modal -------------------------------- */
 
-/* ─── MAP TILE LAYERS (same set as Trip Details) ─── */
+/* ─── MAP TILE LAYERS (same set as Trip Details) ───
+   maxNativeZoom is the deepest zoom each source has real tiles for; past it
+   Leaflet enlarges those tiles up to MAX_ZOOM instead of asking for tiles the
+   source doesn't have (Esri answers those with "Map data not yet available"). */
+const MAX_ZOOM = 21;
 const MAP_TILES = [
-  { key: "street", label: "Street", emoji: "🗺️", url: "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", maxZoom: 19 },
-  { key: "google", label: "Google", emoji: "🌐", url: "https://{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}", subdomains: ["mt0", "mt1", "mt2", "mt3"], maxZoom: 20 },
-  { key: "google-hybrid", label: "Google Hybrid", emoji: "🛰️", url: "https://{s}.google.com/vt/lyrs=s,h&x={x}&y={y}&z={z}", subdomains: ["mt0", "mt1", "mt2", "mt3"], maxZoom: 20 },
-  { key: "satellite", label: "Satellite", emoji: "🛰️", url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", maxZoom: 19 },
-  { key: "terrain", label: "Terrain", emoji: "⛰️", url: "https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png", maxZoom: 17 },
+  { key: "street", label: "Street", emoji: "🗺️", url: "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", maxNativeZoom: 19 },
+  { key: "google", label: "Google", emoji: "🌐", url: "https://{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}", subdomains: ["mt0", "mt1", "mt2", "mt3"], maxNativeZoom: 20 },
+  { key: "google-hybrid", label: "Google Hybrid", emoji: "🛰️", url: "https://{s}.google.com/vt/lyrs=s,h&x={x}&y={y}&z={z}", subdomains: ["mt0", "mt1", "mt2", "mt3"], maxNativeZoom: 20 },
+  { key: "satellite", label: "Satellite", emoji: "🛰️", url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", maxNativeZoom: 17 },
+  { key: "terrain", label: "Terrain", emoji: "⛰️", url: "https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png", maxNativeZoom: 17 },
 ];
+const DEFAULT_TILE = "google-hybrid";
 
 const SHAPE_STYLE = { color: "#6366f1", weight: 3, fillColor: "#6366f1", fillOpacity: 0.18 };
 
@@ -241,9 +246,14 @@ function GeofenceMapModal({ geofence: g, onClose }) {
             style={{ position: "absolute", inset: 0 }}
           >
             <LayersControl position="topright">
-              {MAP_TILES.map((t, i) => (
-                <LayersControl.BaseLayer key={t.key} checked={i === 0} name={`${t.emoji} ${t.label}`}>
-                  <TileLayer url={t.url} maxZoom={t.maxZoom} {...(t.subdomains ? { subdomains: t.subdomains } : {})} />
+              {MAP_TILES.map((t) => (
+                <LayersControl.BaseLayer key={t.key} checked={t.key === DEFAULT_TILE} name={`${t.emoji} ${t.label}`}>
+                  <TileLayer
+                    url={t.url}
+                    maxZoom={MAX_ZOOM}
+                    maxNativeZoom={t.maxNativeZoom}
+                    {...(t.subdomains ? { subdomains: t.subdomains } : {})}
+                  />
                 </LayersControl.BaseLayer>
               ))}
             </LayersControl>

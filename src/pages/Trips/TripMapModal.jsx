@@ -11,12 +11,16 @@ import {
    fromTime, toTime, distance, duration, hasCoords, sourceLat, sourceLng,
    destLat, destLng, tripCreationDatetime, actualEndDatetime. */
 
-/* ─── MAP TILE LAYERS ────────────────────────────────────────────────────── */
+/* ─── MAP TILE LAYERS ──────────────────────────────────────────────────────
+   maxZoom here is the deepest zoom each source has real tiles for; the map
+   goes on to MAX_ZOOM by enlarging those (Esri answers deeper requests with
+   "Map data not yet available" tiles). */
+const MAX_ZOOM = 21;
 const MAP_TILES = [
   { key: "street", label: "Street", emoji: "🗺️", url: "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>', maxZoom: 19 },
   { key: "google", label: "Google", emoji: "🌐", url: "https://{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}", subdomains: ["mt0", "mt1", "mt2", "mt3"], attribution: "© Google", maxZoom: 20 },
   { key: "google-hybrid", label: "Google Hybrid", emoji: "🛰️", url: "https://{s}.google.com/vt/lyrs=s,h&x={x}&y={y}&z={z}", subdomains: ["mt0", "mt1", "mt2", "mt3"], attribution: "© Google", maxZoom: 20 },
-  { key: "satellite", label: "Satellite", emoji: "🛰️", url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", attribution: "© Esri, Maxar, Earthstar Geographics", maxZoom: 19 },
+  { key: "satellite", label: "Satellite", emoji: "🛰️", url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", attribution: "© Esri, Maxar, Earthstar Geographics", maxZoom: 17 },
   { key: "terrain", label: "Terrain", emoji: "⛰️", url: "https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png", attribution: '© <a href="https://opentopomap.org">OpenTopoMap</a>', maxZoom: 17 },
 ];
 
@@ -115,7 +119,8 @@ useEffect(() => { isLiveRef.current = isLive; }, [isLive]);
       MAP_TILES.forEach((t, i) => {
   const layer = L.tileLayer(t.url, {
     attribution: t.attribution,
-    maxZoom: t.maxZoom,
+    maxZoom: MAX_ZOOM,
+    maxNativeZoom: t.maxZoom, // past this, enlarge real tiles (no "Map data not yet available")
     ...(t.subdomains ? { subdomains: t.subdomains } : {}),
   });
   baseLayers[`${t.emoji} ${t.label}`] = layer;
