@@ -29,13 +29,14 @@ jobs:
       - name: Add port-8008 server to the build
         run: cp server/serve.cjs dist/serve.cjs
 
-      - name: Deploy via SFTP (GoDaddy)
-        uses: appleboy/scp-action@v0.1.7
+      - name: Deploy via FTPS (GoDaddy)
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
         with:
-          host: ${{ secrets.SFTP_HOST }}
-          username: ${{ secrets.SFTP_USERNAME }}
-          password: ${{ secrets.SFTP_PASSWORD }}
-          port: 22
+          server: ${{ secrets.FTP_HOST }}
+          username: ${{ secrets.FTP_USERNAME }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          protocol: ftps
+          port: 21
           source: "dist/*" # 👈 only contents
           target: "/home/tggdevs/public_html/NewTravelWeb/"
           strip_components: 1 # 👈 removes dist folder
