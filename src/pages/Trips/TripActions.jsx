@@ -98,8 +98,10 @@ function TripSummary({ trip: r }) {
 }
 
 /* Modal shell: backdrop, header, scrolling body, footer with the two buttons.
-   Escape and the backdrop close it, except while saving. */
-function Dialog({ title, subtitle, icon: Icon, tone, busy, submitLabel, submitIcon: SubmitIcon, onClose, onSubmit, children }) {
+   Escape and the backdrop close it, except while saving. `overflowVisible`
+   lets a dropdown inside a short body open past it instead of being clipped
+   by the scrolling body. */
+function Dialog({ title, subtitle, icon: Icon, tone, busy, submitLabel, submitIcon: SubmitIcon, onClose, onSubmit, overflowVisible = false, children }) {
   const t = tones[tone];
 
   useEffect(() => {
@@ -127,7 +129,7 @@ function Dialog({ title, subtitle, icon: Icon, tone, busy, submitLabel, submitIc
         animate={{ opacity: 1, scale: 1, y: 0 }}
         exit={{ opacity: 0, scale: 0.95, y: 20 }}
         transition={{ type: "spring", stiffness: 280, damping: 26 }}
-        className="relative flex max-h-[92vh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-white/60 bg-white/95 shadow-2xl shadow-slate-400/30 backdrop-blur-2xl dark:border-white/[0.08] dark:bg-slate-900/90 dark:shadow-black/60"
+        className={`relative flex max-h-[92vh] w-full max-w-xl flex-col ${overflowVisible ? "" : "overflow-hidden"} rounded-2xl border border-white/60 bg-white/95 shadow-2xl shadow-slate-400/30 backdrop-blur-2xl dark:border-white/[0.08] dark:bg-slate-900/90 dark:shadow-black/60`}
       >
         <div className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-100 px-5 py-4 dark:border-white/[0.06] sm:px-6">
           <div className="flex items-center gap-3">
@@ -150,9 +152,9 @@ function Dialog({ title, subtitle, icon: Icon, tone, busy, submitLabel, submitIc
           </button>
         </div>
 
-        <div className="flex flex-col gap-4 overflow-y-auto px-5 py-5 sm:px-6">{children}</div>
+        <div className={`flex flex-col gap-4 px-5 py-5 sm:px-6 ${overflowVisible ? "" : "overflow-y-auto"}`}>{children}</div>
 
-        <div className="flex shrink-0 items-center justify-end gap-3 border-t border-slate-100 bg-slate-50/60 px-5 py-4 dark:border-white/[0.06] dark:bg-white/[0.02] sm:px-6">
+        <div className="flex shrink-0 items-center justify-end gap-3 rounded-b-2xl border-t border-slate-100 bg-slate-50/60 px-5 py-4 dark:border-white/[0.06] dark:bg-white/[0.02] sm:px-6">
           <motion.button
             type="button"
             whileHover={{ scale: 1.03 }}
@@ -237,6 +239,7 @@ export function CancelTripModal({ trip, onClose, onDone }) {
   return (
     <Dialog
       title="Cancel Trip"
+      overflowVisible // the reassign dropdown opens past the short body
       subtitle="Cancel it, or hand it over to another vehicle."
       icon={Ban}
       tone="rose"
@@ -425,7 +428,7 @@ export function CloseTripModal({ trip, onClose, onDone }) {
               maxLength={50}
               value={form.lat}
               onChange={set("lat")}
-              placeholder="17.385044"
+              placeholder="e.g. 17.385044"
               className={`${inputCls} font-mono ${errors.end_latitude ? errorInput : ""}`}
             />
           </Field>
@@ -436,7 +439,7 @@ export function CloseTripModal({ trip, onClose, onDone }) {
               maxLength={50}
               value={form.lng}
               onChange={set("lng")}
-              placeholder="78.486671"
+              placeholder="e.g. 78.486671"
               className={`${inputCls} font-mono ${errors.end_longitude ? errorInput : ""}`}
             />
           </Field>

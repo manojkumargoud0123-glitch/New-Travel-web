@@ -16,7 +16,8 @@ export const WIDTHS = ["auto", "s", "m", "l", "full"];
 // Status colours, grouped. Within a group no two entries may share a colour.
 export const COLOR_GROUPS = {
   trips: { label: "Trip status", keys: { active: "Active", completed: "Completed", cancelled: "Cancelled" } },
-  fleet: { label: "Vehicles", keys: { active: "Active", connected: "Connected", disconnected: "Disconnected" } },
+  // "active" is the colour of the Fleet Overview "Total" row (the key stays so saved colours keep working)
+  fleet: { label: "Vehicles", keys: { active: "Total", connected: "Connected", disconnected: "Disconnected" } },
   geofences: { label: "Geofences", keys: { plants: "Plants", sites: "Sites" } },
 };
 

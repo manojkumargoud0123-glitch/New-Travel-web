@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useMemo } from "react";
+import { useState, useRef, useEffect, useMemo, forwardRef } from "react";
 import { motion, AnimatePresence, MotionConfig } from "framer-motion";
 import { gsap } from "gsap";
 import { exportCSV, exportExcel, exportPDF, exportPrint } from "../../utils/exportUtils";
@@ -266,10 +266,12 @@ const initials = (name) => {
 
 /* ---------------------------------- tile ---------------------------------- */
 
-function TypeTile({ type, highlighted, onEdit }) {
+// forwardRef: AnimatePresence mode="popLayout" measures each tile through a ref
+const TypeTile = forwardRef(function TypeTile({ type, highlighted, onEdit }, ref) {
   const tone = TONES[Math.abs(Number(type.id) || 0) % TONES.length];
   return (
     <motion.div
+      ref={ref}
       layout
       initial={{ opacity: 0, y: 12, scale: 0.97 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
@@ -311,7 +313,7 @@ function TypeTile({ type, highlighted, onEdit }) {
       </div>
     </motion.div>
   );
-}
+});
 
 /* --------------------------------- Page -----------------------------------
    The list comes from GET /VehicleTypeNewFilter/ (id + name only); search,
@@ -365,8 +367,8 @@ export default function VehicleType() {
     return data.sort((a, b) => dir * naturalSort(a.name, b.name));
   }, [rows, query, sortDir]);
 
-  // a new search starts back at page 1
-  useEffect(() => setPage(1), [query]);
+  // a new search or sort starts back at page 1
+  useEffect(() => setPage(1), [query, sortDir]);
 
   // after a save, turn to the page that holds the saved type
   useEffect(() => {

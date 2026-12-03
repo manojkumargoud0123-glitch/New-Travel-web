@@ -1,4 +1,4 @@
-import React, { useId, useMemo } from "react";
+import React, { useId, useMemo, useState } from "react";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, Cell, LabelList, ResponsiveContainer } from "recharts";
 import { Sigma, Activity, TrendingUp, CalendarDays } from "lucide-react";
 import { DashCard, Pill, Empty, useDashUI, acc, parseLocal, localISO } from "../ui.jsx";
@@ -33,16 +33,47 @@ const Stat = ({ icon: Icon, label, value }) => {
   );
 };
 
+// Day ranges the card can show; the API sends the last 15 days
+const RANGES = [7, 15];
+const DEFAULT_DAYS = 7;
+
+// 7D / 15D switch in the card header
+const RangeSwitch = ({ value, options, onChange }) => {
+  const ui = useDashUI();
+  return (
+    <div role="group" aria-label="Days shown" className={`inline-flex border p-0.5 ${ui.chip} ${acc.border}`}>
+      {options.map((d) => {
+        const on = d === value;
+        return (
+          <button
+            key={d}
+            type="button"
+            aria-pressed={on}
+            onClick={() => onChange(d)}
+            className={`cursor-pointer px-2 py-0.5 text-[10.5px] font-bold transition-colors ${ui.chip} ${
+              on ? `${acc.soft} ${acc.text}` : "text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+            }`}
+          >
+            {d}D
+          </button>
+        );
+      })}
+    </div>
+  );
+};
+
 /* trip_trend — daily bars with the count printed on top of each bar */
 export default function TripTrendCard({ data }) {
   const ui = useDashUI();
   const gid = useId().replace(/[^a-zA-Z0-9_-]/g, "");
+  const [days, setDays] = useState(DEFAULT_DAYS);
   const trend = Array.isArray(data?.trip_trend) ? data.trip_trend : [];
   const todayKey = localISO(parseLocal(data?.timestamp) || new Date());
 
-  const rows = useMemo(
+  // oldest → newest, so the last N entries are the last N days
+  const allRows = useMemo(
     () =>
-      trend.map((t) => {
+      [...trend].sort((a, b) => String(a.date).localeCompare(String(b.date))).map((t) => {
         const d = parseLocal(t.date);
         return {
           date: String(t.date),
@@ -54,6 +85,9 @@ export default function TripTrendCard({ data }) {
       }),
     [trend, todayKey]
   );
+  const rows = useMemo(() => allRows.slice(-days), [allRows, days]);
+  // only offer ranges the data can fill
+  const ranges = RANGES.filter((d, i) => i === 0 || allRows.length > RANGES[i - 1]);
 
   const total = rows.reduce((s, d) => s + d.count, 0);
   const avg = rows.length ? total / rows.length : 0;
@@ -82,7 +116,15 @@ export default function TripTrendCard({ data }) {
   };
 
   return (
-    <DashCard icon={META.icon} title={META.title} subtitle="Trips per day" right={rows.length > 0 && <Pill>Last {rows.length} days</Pill>}>
+    <DashCard
+      icon={META.icon}
+      title={META.title}
+      subtitle={rows.length > 0 ? `Trips per day · last ${rows.length} days` : "Trips per day"}
+      right={
+        rows.length > 0 &&
+        (ranges.length > 1 ? <RangeSwitch value={days} options={ranges} onChange={setDays} /> : <Pill>Last {rows.length} days</Pill>)
+      }
+    >
       {rows.length === 0 ? (
         <Empty icon={META.icon} text="No trend data" />
       ) : (

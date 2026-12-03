@@ -481,8 +481,11 @@ export default function VehicleData() {
   const endIdx = Math.min(safePage * PAGE_SIZE, totalItems);
   const searching = query.trim() !== "" || typeFilter !== "";
 
-  const toggleSort = (key) =>
+  // a new sort starts back at page 1
+  const toggleSort = (key) => {
     setSort((s) => ({ key, dir: s.key === key && s.dir === "asc" ? "desc" : "asc" }));
+    setPage(1);
+  };
 
   const runExport = (label) => {
     const out = filtered.map((r) => ({

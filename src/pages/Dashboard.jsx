@@ -85,7 +85,8 @@ const Dashboard = () => {
               </span>
               <span className="flex items-center gap-1.5 text-[12px] font-medium text-slate-500 dark:text-slate-400">
                 <Clock size={13} className="text-slate-400" />
-                Updated <span className="font-semibold tabular-nums text-slate-700 dark:text-slate-200">{fmtTime(stamp)}</span>
+                <span className="hidden sm:inline">Updated</span>
+                <span className="whitespace-nowrap font-semibold tabular-nums text-slate-700 dark:text-slate-200">{fmtTime(stamp)}</span>
               </span>
               <span className="h-4 w-px bg-slate-200 dark:bg-white/[0.08]" />
               <button
@@ -95,6 +96,16 @@ const Dashboard = () => {
               >
                 <RefreshCw size={12} className={refreshing ? "animate-spin" : ""} />
                 {refreshing ? "Refreshing" : "Refresh"}
+              </button>
+              <span className="h-4 w-px bg-slate-200 dark:bg-white/[0.08]" />
+              {/* In the header, not floating: a fixed corner button covered the footer */}
+              <button
+                onClick={openCustomize}
+                disabled={customizing}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 text-[11.5px] font-bold text-white shadow-sm transition hover:brightness-110 active:scale-95 disabled:opacity-60 ${ui.chip} ${acc.grad}`}
+              >
+                <SlidersHorizontal size={12} />
+                Customize
               </button>
             </div>
           </div>
@@ -139,17 +150,6 @@ const Dashboard = () => {
               })}
             />
           ) : null}
-
-          {/* Customize */}
-          {!customizing && (
-            <button
-              onClick={openCustomize}
-              className={`fixed bottom-4 right-4 z-[45] inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-[12px] font-bold text-white shadow-lg shadow-black/25 ring-1 ring-white/20 transition hover:brightness-110 active:scale-95 ${acc.grad}`}
-            >
-              <SlidersHorizontal size={14} />
-              Customize
-            </button>
-          )}
 
           <CustomizePanel
             open={customizing}

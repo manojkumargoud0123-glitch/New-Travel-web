@@ -181,8 +181,11 @@ export const toLocalInput = (d) => {
   return local.toISOString().slice(0, 16);
 };
 
-// <input type="datetime-local"> value (local time) → ISO string in UTC
+// <input type="datetime-local"> value → "yyyy-mm-ddThh:mm:00", still local
+// time with no zone. The API keeps times as server-local (IST) wall-clock
+// values and drops any zone it is sent without converting, so a UTC "…Z"
+// time would be stored 5½ hours early.
 export const fromLocalInput = (v) => {
-  const t = v ? new Date(v).getTime() : NaN;
-  return Number.isNaN(t) ? null : new Date(t).toISOString();
+  if (!v || Number.isNaN(new Date(v).getTime())) return null;
+  return v.length === 16 ? `${v}:00` : v;
 };

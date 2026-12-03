@@ -114,9 +114,8 @@ const STATUSES = {
 };
 const STATUS_ORDER = Object.keys(STATUSES);
 
-// Trips in these states are finished: no Cancel / Close buttons
-const FINISHED = new Set(["completed", "closed", "cancelled", "reassigned"]);
-const isOpenTrip = (r) => !FINISHED.has(r.status);
+// Only active trips can be closed, cancelled or reassigned
+const isOpenTrip = (r) => r.status === "active";
 
 const titleCase = (s) =>
   String(s).replace(/[_-]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
@@ -774,7 +773,10 @@ export default function TripDetails() {
     autoResetPageIndex: false, // reset explicitly: new data, search, status tab
     getRowId: (r, i) => String(r.id ?? `row-${i}`),
     getRowCanExpand: () => true,
-    onSortingChange: setSorting,
+    onSortingChange: (updater) => {
+      setSorting(updater);
+      toFirstPage(); // a new sort starts back at page 1
+    },
     onPaginationChange: setPagination,
     onExpandedChange: setExpanded,
     getCoreRowModel: getCoreRowModel(),

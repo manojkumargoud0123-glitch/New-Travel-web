@@ -66,14 +66,20 @@ export function exportPDF(data, columns, title = "Report", filename = "export") 
   doc.save(`${filename}.pdf`);
 }
 
+// The print window is same-origin, so anything from the API must be escaped
+// before it goes into its HTML.
+const escapeHtml = (v) =>
+  String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+
 export function exportPrint(data, columns, title = "Report") {
   if (!data?.length) return;
-  const th = columns.map((c) => `<th>${c.label}</th>`).join("");
+  title = escapeHtml(title);
+  const th = columns.map((c) => `<th>${escapeHtml(c.label)}</th>`).join("");
   const tbody = data
     .map(
       (row, i) =>
         `<tr>${columns
-          .map((col) => `<td>${cellVal(row, col, i)}</td>`)
+          .map((col) => `<td>${escapeHtml(cellVal(row, col, i))}</td>`)
           .join("")}</tr>`
     )
     .join("");

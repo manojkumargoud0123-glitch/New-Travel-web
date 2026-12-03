@@ -587,7 +587,8 @@ export default function TripCreation({ onCreated, onCancel }) {
         </div>
       )}
 
-      <div className="flex items-center justify-end gap-3">
+      {/* sticks to the bottom of the scrolling modal so the buttons are always in view */}
+      <div className="sticky bottom-0 z-40 -mx-4 -mb-5 flex items-center justify-end gap-3 border-t border-slate-200/60 bg-white/95 px-4 py-3 backdrop-blur-md dark:border-white/[0.08] dark:bg-slate-900/95 sm:-mx-6 sm:px-6">
         <motion.button
           type="button"
           whileHover={{ scale: 1.03 }}
