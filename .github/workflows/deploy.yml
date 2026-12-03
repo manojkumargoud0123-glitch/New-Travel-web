@@ -32,13 +32,11 @@ jobs:
       - name: Deploy via FTPS (GoDaddy)
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
         with:
-          server: ${{ secrets.FTP_HOST }}
-          username: ${{ secrets.FTP_USERNAME }}
-          password: ${{ secrets.FTP_PASSWORD }}
+          server: ${{ secrets.SFTP_HOST }}
+          username: ${{ secrets.SFTP_USERNAME }}
+          password: ${{ secrets.SFTP_PASSWORD }}
           protocol: ftps
           port: 21
           local-dir: ./dist/
-          server-dir: public_html/NewTravelWeb/
-          strip_components: 1 # 👈 removes dist folder
-          rm: true # 👈 empty the folder first, so no old files are left behind
+          server-dir: public_html/NewTravelWeb/files are left behind
 
